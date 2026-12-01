@@ -96,7 +96,7 @@ public class HUDHandlerVanilla implements IWailaDataProvider {
             return new ItemStack(block, 1, 2);
         }
 
-        if (block == anvil) {
+        if (anvil.getClass().isInstance(block)) {
             return new ItemStack(block, 1, block.damageDropped(accessor.getMetadata()));
         }
 
