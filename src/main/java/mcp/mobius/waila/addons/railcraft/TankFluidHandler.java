@@ -1,7 +1,7 @@
 package mcp.mobius.waila.addons.railcraft;
 
-import static com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil.formatFluid;
-import static com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil.formatNumber;
+import static mcp.mobius.waila.utils.NumberFormatUtil.formatFluid;
+import static mcp.mobius.waila.utils.NumberFormatUtil.formatNumber;
 
 import java.util.List;
 

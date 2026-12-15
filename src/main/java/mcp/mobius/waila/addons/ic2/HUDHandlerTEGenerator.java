@@ -1,8 +1,8 @@
 package mcp.mobius.waila.addons.ic2;
 
-import static com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil.formatNumber;
 import static mcp.mobius.waila.api.SpecialChars.ALIGNRIGHT;
 import static mcp.mobius.waila.api.SpecialChars.TAB;
+import static mcp.mobius.waila.utils.NumberFormatUtil.formatNumber;
 
 import java.util.List;
 
@@ -22,6 +22,37 @@ import mcp.mobius.waila.cbcore.LangUtil;
 import mcp.mobius.waila.utils.WailaExceptionHandler;
 
 public class HUDHandlerTEGenerator implements IWailaDataProvider {
+
+    private static Class<?> ckgKineticGeneratorClass = null;
+    private static boolean ckgChecked = false;
+
+    private static final int[] TIER_VOLTAGES = { 32, 128, 512, 2048, 8192 };
+    private static final String[] TIER_NAMES = { "LV", "MV", "HV", "EV", "IV" };
+
+    private static int tierToVoltage(int tier) {
+        if (tier < 1 || tier > 5) return 0;
+        return 32 << (2 * (tier - 1));
+    }
+
+    private static String getTierName(int voltage) {
+        if (voltage <= 0) return "";
+
+        for (int i = 0; i < TIER_VOLTAGES.length; i++) {
+            if (voltage <= TIER_VOLTAGES[i]) return TIER_NAMES[i];
+        }
+        return TIER_NAMES[TIER_NAMES.length - 1];
+    }
+
+    private static boolean isCkgKineticGenerator(TileEntity te) {
+        if (!ckgChecked) {
+            ckgChecked = true;
+            try {
+                ckgKineticGeneratorClass = Class
+                        .forName("com.lulan.compactkineticgenerators.tileentity.converter.KineticGeneratorTileEntity");
+            } catch (Throwable ignored) {}
+        }
+        return ckgKineticGeneratorClass != null && ckgKineticGeneratorClass.isInstance(te);
+    }
 
     @Override
     public ItemStack getWailaStack(IWailaDataAccessor accessor, IWailaConfigHandler config) {
@@ -130,7 +161,28 @@ public class HUDHandlerTEGenerator implements IWailaDataProvider {
             }
 
             if (ConfigHandler.instance().getConfig("ic2.outputeu")) {
-                if (production > 0) {
+                if (tag.getBoolean("isElectricBlock") && tag.getBoolean("avgAvailable")) {
+                    /*
+                     * Energy storage blocks and chargepads track their own rolling average throughput (like GregTech
+                     * 4). Input and output tiers are reported separately via getSinkTier()/getSourceTier().
+                     */
+                    String inputTier = tag.getString("avgInputTier");
+                    String outputTier = tag.getString("avgOutputTier");
+                    currenttip.add(
+                            String.format(
+                                    "%s:%s§f%s§r EU/t (%s)",
+                                    LangUtil.translateG("hud.ic2.avg_input"),
+                                    TAB + ALIGNRIGHT,
+                                    formatNumber((long) Math.round(tag.getDouble("avgInput"))),
+                                    inputTier));
+                    currenttip.add(
+                            String.format(
+                                    "%s:%s§f%s§r EU/t (%s)",
+                                    LangUtil.translateG("hud.ic2.avg_output"),
+                                    TAB + ALIGNRIGHT,
+                                    formatNumber((long) Math.round(tag.getDouble("avgOutput"))),
+                                    outputTier));
+                } else if (production > 0) {
                     currenttip.add(String.format("%s%s\u00a7f%d\u00a7r EU/t", outputStr, TAB + ALIGNRIGHT, production));
                 } else if (tag.hasKey("output")) {
                     int output = tag.getInteger("output");
@@ -162,6 +214,10 @@ public class HUDHandlerTEGenerator implements IWailaDataProvider {
             long production = -1;
             long maxStorage = -1;
             int output = -1;
+
+            if (isCkgKineticGenerator(te)) {
+                return tag;
+            }
 
             if (IC2Module.TileTransformer != null && IC2Module.TileTransformer.isInstance(te)) {
                 int mode = IC2Module.TileTransformer_mode.getInt(te);
@@ -221,6 +277,28 @@ public class HUDHandlerTEGenerator implements IWailaDataProvider {
                 }
 
                 production = 0;
+
+                /*
+                 * IC2-Pilad's TileEntityElectricBlock keeps a 5 tick rolling average of energy entering/leaving the
+                 * block, including internal charge/discharge slots and chargepad item charging.
+                 */
+                tag.setBoolean("isElectricBlock", true);
+                if (IC2Module.TileElectricBlock_getAverageInput != null
+                        && IC2Module.TileElectricBlock_getAverageOutput != null) {
+                    double avgInput = ((Number) IC2Module.TileElectricBlock_getAverageInput.invoke(te)).doubleValue();
+                    double avgOutput = ((Number) IC2Module.TileElectricBlock_getAverageOutput.invoke(te)).doubleValue();
+                    int sinkTier = IC2Module.TileElectricBlock_getSinkTier != null
+                            ? ((Number) IC2Module.TileElectricBlock_getSinkTier.invoke(te)).intValue()
+                            : 0;
+                    int sourceTier = IC2Module.TileElectricBlock_getSourceTier != null
+                            ? ((Number) IC2Module.TileElectricBlock_getSourceTier.invoke(te)).intValue()
+                            : 0;
+                    tag.setBoolean("avgAvailable", true);
+                    tag.setDouble("avgInput", avgInput);
+                    tag.setDouble("avgOutput", avgOutput);
+                    tag.setString("avgInputTier", getTierName(tierToVoltage(sinkTier)));
+                    tag.setString("avgOutputTier", getTierName(tierToVoltage(sourceTier)));
+                }
             }
 
             tag.setDouble("storage", storage);

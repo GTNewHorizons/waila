@@ -1,6 +1,6 @@
 package mcp.mobius.waila.addons.thermalexpansion;
 
-import static com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil.formatNumber;
+import static mcp.mobius.waila.utils.NumberFormatUtil.formatNumber;
 
 import java.util.List;
 
