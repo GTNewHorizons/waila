@@ -6,10 +6,14 @@ import mcp.mobius.waila.Waila;
 import mcp.mobius.waila.addons.agriculture.AgricultureModule;
 import mcp.mobius.waila.addons.buildcraft.BCModule;
 import mcp.mobius.waila.addons.carpenters.CarpentersModule;
+import mcp.mobius.waila.addons.ckg.CKGModule;
+import mcp.mobius.waila.addons.cwt.CWTModule;
+import mcp.mobius.waila.addons.enderio.EnderIOModule;
 import mcp.mobius.waila.addons.enderstorage.EnderStorageModule;
 import mcp.mobius.waila.addons.etb.ETBModule;
 import mcp.mobius.waila.addons.exu.ExtraUtilitiesModule;
 import mcp.mobius.waila.addons.gravestone.GravestoneModule;
+import mcp.mobius.waila.addons.gregtech4.GTModule;
 import mcp.mobius.waila.addons.harvestcraft.HarvestcraftModule;
 import mcp.mobius.waila.addons.ic2.IC2Module;
 import mcp.mobius.waila.addons.magicalcrops.MagicalCropsModule;
@@ -41,12 +45,20 @@ public class ProxyServer {
 
         HUDHandlerVanilla.register();
         HUDHandlerFurnace.register();
+        /* CompactWaterTurbine */
+        CWTModule.register();
+
+        /* CompactKineticGenerators */
+        CKGModule.register();
 
         /* BUILDCRAFT */
         BCModule.register();
 
         /* INDUSTRIALCRAFT2 */
         IC2Module.register();
+
+        /* GREGTECH */
+        GTModule.register();
 
         /* Thaumcraft */
         ThaumcraftModule.register();
@@ -74,6 +86,9 @@ public class ProxyServer {
 
         /* ProjectRed API */
         ProjectRedModule.register();
+
+        /* EnderIO */
+        EnderIOModule.register();
 
         /* ExtraUtilities */
         ExtraUtilitiesModule.register();
