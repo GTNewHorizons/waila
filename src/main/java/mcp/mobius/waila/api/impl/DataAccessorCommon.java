@@ -33,6 +33,7 @@ public class DataAccessorCommon implements IWailaCommonAccessor, IWailaDataAcces
     public Entity entity;
     public NBTTagCompound remoteNbt = null;
     public long timeLastUpdate = System.currentTimeMillis();
+    private Object lastRequested;
     public double partialFrame;
     public ItemStack stack;
 
@@ -150,7 +151,7 @@ public class DataAccessorCommon implements IWailaCommonAccessor, IWailaDataAcces
 
     private boolean isTagCorrectTileEntity(NBTTagCompound tag) {
         if (tag == null || !tag.hasKey("WailaX")) {
-            this.timeLastUpdate = System.currentTimeMillis() - 250;
+            this.requestForNewTarget();
             return false;
         }
 
@@ -160,14 +161,14 @@ public class DataAccessorCommon implements IWailaCommonAccessor, IWailaDataAcces
 
         if (x == this.mop.blockX && y == this.mop.blockY && z == this.mop.blockZ) return true;
         else {
-            this.timeLastUpdate = System.currentTimeMillis() - 250;
+            this.requestForNewTarget();
             return false;
         }
     }
 
     private boolean isTagCorrectEntity(NBTTagCompound tag) {
         if (tag == null || !tag.hasKey("WailaEntityID")) {
-            this.timeLastUpdate = System.currentTimeMillis() - 250;
+            this.requestForNewTarget();
             return false;
         }
 
@@ -175,7 +176,7 @@ public class DataAccessorCommon implements IWailaCommonAccessor, IWailaDataAcces
 
         if (id == this.entity.getEntityId()) return true;
         else {
-            this.timeLastUpdate = System.currentTimeMillis() - 250;
+            this.requestForNewTarget();
             return false;
         }
     }
@@ -206,6 +207,18 @@ public class DataAccessorCommon implements IWailaCommonAccessor, IWailaDataAcces
 
     public void resetTimer() {
         this.timeLastUpdate = System.currentTimeMillis();
+        this.lastRequested = this.getTarget();
+    }
+
+    // Only skips the wait once per target, the server doesn't always answer
+    private void requestForNewTarget() {
+        if (this.lastRequested != this.getTarget()) {
+            this.timeLastUpdate = System.currentTimeMillis() - 250;
+        }
+    }
+
+    private Object getTarget() {
+        return this.tileEntity != null ? this.tileEntity : this.entity;
     }
 
     @Override
