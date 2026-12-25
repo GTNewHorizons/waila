@@ -8,12 +8,9 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraftforge.common.DimensionManager;
 
-import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.relauncher.ReflectionHelper;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
@@ -71,11 +68,7 @@ public class Message0x01TERequest extends SimpleChannelInboundHandler<Message0x0
             msg.posX = dat.readInt();
             msg.posY = dat.readInt();
             msg.posZ = dat.readInt();
-
-            int nkeys = dat.readInt();
-
-            for (int i = 0; i < nkeys; i++) this.keys.add(WailaPacketHandler.INSTANCE.readString(dat));
-
+            // The keys that follow are only for older servers
         } catch (Exception e) {
             WailaExceptionHandler.handleErr(e, this.getClass().toString(), null);
         }
@@ -84,8 +77,13 @@ public class Message0x01TERequest extends SimpleChannelInboundHandler<Message0x0
     @SuppressWarnings("rawtypes")
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, Message0x01TERequest msg) throws Exception {
-        World world = DimensionManager.getWorld(msg.dim);
-        if (world == null) return;
+        EntityPlayerMP player = WailaPacketHandler.getPlayer(ctx);
+        World world = player.worldObj;
+        if (msg.dim != player.dimension
+                || player.getDistanceSq(msg.posX + 0.5, msg.posY + 0.5, msg.posZ + 0.5)
+                        > WailaPacketHandler.MAX_RANGE_SQ
+                || !world.blockExists(msg.posX, msg.posY, msg.posZ))
+            return;
         TileEntity entity = world.getTileEntity(msg.posX, msg.posY, msg.posZ);
         Block block = world.getBlock(msg.posX, msg.posY, msg.posZ);
         if (entity == null) return;
@@ -99,9 +97,6 @@ public class Message0x01TERequest extends SimpleChannelInboundHandler<Message0x0
                 tag.setInteger("y", msg.posY);
                 tag.setInteger("z", msg.posZ);
                 tag.setString("id", (String) ((HashMap) classToNameMap.get(null)).get(entity.getClass()));
-
-                EntityPlayerMP player = ((NetHandlerPlayServer) ctx.channel().attr(NetworkRegistry.NET_HANDLER)
-                        .get()).playerEntity;
 
                 for (List<IWailaDataProvider> providersList : ModuleRegistrar.instance().getNBTProviders(block)
                         .values()) {
@@ -126,8 +121,12 @@ public class Message0x01TERequest extends SimpleChannelInboundHandler<Message0x0
                 }
 
             } else {
+                HashSet<String> syncedKeys = ModuleRegistrar.instance().getSyncedNBTKeys(block);
+                syncedKeys.addAll(ModuleRegistrar.instance().getSyncedNBTKeys(entity));
+                if (syncedKeys.isEmpty()) return;
+
                 entity.writeToNBT(tag);
-                tag = NBTUtil.createTag(tag, msg.keys);
+                tag = NBTUtil.createTag(tag, syncedKeys);
             }
 
             tag.setInteger("WailaX", msg.posX);
@@ -135,7 +134,7 @@ public class Message0x01TERequest extends SimpleChannelInboundHandler<Message0x0
             tag.setInteger("WailaZ", msg.posZ);
             tag.setString("WailaID", (String) ((HashMap) classToNameMap.get(null)).get(entity.getClass()));
 
-            WailaPacketHandler.INSTANCE.sendTo(new Message0x02TENBTData(tag), WailaPacketHandler.getPlayer(ctx));
+            WailaPacketHandler.INSTANCE.sendTo(new Message0x02TENBTData(tag), player);
         } catch (Throwable e) {
             WailaExceptionHandler.handleErr(e, entity.getClass().toString(), null);
         }

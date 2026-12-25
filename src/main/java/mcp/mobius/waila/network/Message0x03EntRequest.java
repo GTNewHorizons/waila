@@ -6,11 +6,8 @@ import java.util.List;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.world.World;
-import net.minecraftforge.common.DimensionManager;
 
-import cpw.mods.fml.common.network.NetworkRegistry;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -49,11 +46,7 @@ public class Message0x03EntRequest extends SimpleChannelInboundHandler<Message0x
             Message0x03EntRequest msg = (Message0x03EntRequest) rawmsg;
             msg.dim = dat.readInt();
             msg.id = dat.readInt();
-
-            int nkeys = dat.readInt();
-
-            for (int i = 0; i < nkeys; i++) this.keys.add(WailaPacketHandler.INSTANCE.readString(dat));
-
+            // The keys that follow are only for older servers
         } catch (Exception e) {
             WailaExceptionHandler.handleErr(e, this.getClass().toString(), null);
         }
@@ -61,15 +54,13 @@ public class Message0x03EntRequest extends SimpleChannelInboundHandler<Message0x
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, Message0x03EntRequest msg) throws Exception {
-        World world = DimensionManager.getWorld(msg.dim);
-        if (world == null) return;
+        EntityPlayerMP player = WailaPacketHandler.getPlayer(ctx);
+        if (msg.dim != player.dimension) return;
+        World world = player.worldObj;
         Entity entity = world.getEntityByID(msg.id);
-        if (entity == null) return;
+        if (entity == null || player.getDistanceSqToEntity(entity) > WailaPacketHandler.MAX_RANGE_SQ) return;
         try {
             NBTTagCompound tag = new NBTTagCompound();
-
-            EntityPlayerMP player = ((NetHandlerPlayServer) ctx.channel().attr(NetworkRegistry.NET_HANDLER)
-                    .get()).playerEntity;
 
             if (ModuleRegistrar.instance().hasNBTEntityProviders(entity)) {
                 for (List<IWailaEntityProvider> providersList : ModuleRegistrar.instance().getNBTEntityProviders(entity)
@@ -84,13 +75,16 @@ public class Message0x03EntRequest extends SimpleChannelInboundHandler<Message0x
                 }
 
             } else {
+                HashSet<String> syncedKeys = ModuleRegistrar.instance().getSyncedNBTKeys(entity);
+                if (syncedKeys.isEmpty()) return;
+
                 entity.writeToNBT(tag);
-                tag = NBTUtil.createTag(tag, msg.keys);
+                tag = NBTUtil.createTag(tag, syncedKeys);
             }
 
             tag.setInteger("WailaEntityID", entity.getEntityId());
 
-            WailaPacketHandler.INSTANCE.sendTo(new Message0x04EntNBTData(tag), WailaPacketHandler.getPlayer(ctx));
+            WailaPacketHandler.INSTANCE.sendTo(new Message0x04EntNBTData(tag), player);
         } catch (Throwable e) {
             WailaExceptionHandler.handleErr(e, entity.getClass().toString(), null);
         }

@@ -25,6 +25,8 @@ public enum WailaPacketHandler {
 
     INSTANCE;
 
+    static final double MAX_RANGE_SQ = 16 * 16;
+
     public EnumMap<Side, FMLEmbeddedChannel> channels;
 
     WailaPacketHandler() {
@@ -72,6 +74,10 @@ public enum WailaPacketHandler {
 
         @Override
         public void decodeInto(ChannelHandlerContext ctx, ByteBuf dat, IWailaMessage msg) {
+            boolean isRequest = msg instanceof Message0x01TERequest || msg instanceof Message0x03EntRequest;
+            boolean onServer = ctx.channel().attr(NetworkRegistry.CHANNEL_SOURCE).get() == Side.SERVER;
+            if (isRequest != onServer) return;
+
             msg.decodeInto(ctx, dat, msg);
         }
     }
