@@ -23,6 +23,8 @@ import mcp.mobius.waila.utils.ColorUtils;
 
 public class HUDHandlerFurnace implements IWailaDataProvider {
 
+    private static final int PROGRESS_SCALE = 10000;
+
     static Block furanace = Blocks.furnace;
 
     @Override
@@ -50,7 +52,7 @@ public class HUDHandlerFurnace implements IWailaDataProvider {
         int fuelTime = tag.getInteger("Fuel");
         int maxFuelTime = tag.getInteger("MaxFuel");
 
-        double smeltProgress = (double) smeltTime / 200;
+        int smeltProgress = getSmeltProgress(accessor.getTileEntity(), smeltTime);
         double fuelProgress = (double) fuelTime / maxFuelTime;
 
         for (int i = 0; i < items.tagCount(); i++) {
@@ -77,11 +79,12 @@ public class HUDHandlerFurnace implements IWailaDataProvider {
         }
 
         if (smeltProgress > 0) {
+            int maxSmeltTime = smeltTime * PROGRESS_SCALE / smeltProgress;
             String cookBar = TTRenderBar.create(
-                    String.format("Smelt %ds / %ds", smeltTime / 20, 200 / 20),
+                    String.format("Smelt %ds / %ds", smeltTime / 20, maxSmeltTime / 20),
                     ColorUtils.progressBarTop.getColor(),
                     ColorUtils.progressBarBottom.getColor(),
-                    smeltProgress);
+                    (double) smeltProgress / PROGRESS_SCALE);
             currenttip.add(cookBar);
         }
 
@@ -103,6 +106,15 @@ public class HUDHandlerFurnace implements IWailaDataProvider {
         currenttip.add(itemsText);
 
         return currenttip;
+    }
+
+    /**
+     * Asks the client's furnace, as its cooking time can differ from vanilla and this method is missing on servers.
+     */
+    private static int getSmeltProgress(TileEntity te, int smeltTime) {
+        if (!(te instanceof TileEntityFurnace furnace)) return 0;
+        furnace.furnaceCookTime = smeltTime; // Only synced by the server while the GUI is open
+        return furnace.getCookProgressScaled(PROGRESS_SCALE);
     }
 
     @Override
